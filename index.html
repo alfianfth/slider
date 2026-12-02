@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b1a">
+<meta name="description" content="Birthday Time Machine: geser waktu dari usia 0 sampai 19 tahun dan lihat kalender Januari di setiap ulang tahun.">
+<title>Birthday Time Machine</title>
+<style>
+  :root {
+    --bg: #0d0b1a;
+    --plum: #1c1633;
+    --gold: #ecce92;
+    --gold-soft: rgba(236, 206, 146, .16);
+    --rose: #d99aa8;
+    --text: #f1ecf8;
+    --muted: #a79fbd;
+    --glass: rgba(255, 255, 255, .06);
+    --glass-edge: rgba(255, 255, 255, .13);
+    --thumb: 34px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html { background: var(--bg); }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(120% 70% at 50% -10%, #2a1f4d 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg) 0%, var(--plum) 100%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Latar bercahaya yang bergeser warna mengikuti usia */
+  .aurora { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px) hue-rotate(0deg);
+    opacity: .5;
+    transition: filter 1.4s ease;
+  }
+  .orb.a { width: 70vmax; height: 70vmax; left: -30vmax; top: -22vmax; background: #6a4cc2; }
+  .orb.b { width: 60vmax; height: 60vmax; right: -28vmax; top: 28vh; background: #c4627f; opacity: .32; }
+  .orb.c { width: 50vmax; height: 50vmax; left: -18vmax; bottom: -22vmax; background: #d4a85a; opacity: .22; }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 18px calc(env(safe-area-inset-bottom, 0px) + 190px);
+    display: grid;
+    gap: 14px;
+  }
+
+  header { text-align: center; padding-bottom: 6px; }
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(26px, 7.4vw, 34px);
+    letter-spacing: .01em;
+  }
+  .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+  .card {
+    background: var(--glass);
+    border: 1px solid var(--glass-edge);
+    border-radius: 24px;
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    backdrop-filter: blur(22px) saturate(140%);
+    box-shadow: 0 18px 50px rgba(4, 2, 14, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
+  }
+
+  /* Hero usia */
+  .hero { padding: 26px 20px 22px; text-align: center; }
+  .age-row { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+  .age {
+    font-family: var(--serif);
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(92px, 30vw, 132px);
+    line-height: .95;
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(236, 206, 146, .35);
+    font-variant-numeric: tabular-nums;
+  }
+  .age-unit { font-family: var(--serif); font-size: 22px; color: var(--muted); }
+  .date-line { margin: 12px 0 0; font-family: var(--serif); font-size: clamp(18px, 5vw, 21px); }
+  .chip {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1px solid rgba(236, 206, 146, .28);
+    border-radius: 999px;
+  }
+
+  /* Kalender */
+  .cal { padding: 20px 16px 18px; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 14px; }
+  .cal-title { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 21px; }
+  .leap {
+    font-size: 12px;
+    color: var(--rose);
+    border: 1px solid rgba(217, 154, 168, .4);
+    padding: 4px 10px;
+    border-radius: 999px;
+    transition: opacity .4s var(--ease);
+  }
+  .leap[hidden] { display: none; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dow { text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 6px; }
+  .dow.sun { color: var(--rose); }
+  .cell {
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    color: #d9d3e8;
+    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
+  }
+  .cell.sun { color: var(--rose); }
+  .cell.target {
+    position: relative;
+    color: #1a1226;
+    font-weight: 700;
+    background: radial-gradient(circle at 35% 30%, #fff1cf, var(--gold) 60%, #c99a52);
+    box-shadow: 0 0 0 4px rgba(236, 206, 146, .18), 0 0 26px rgba(236, 206, 146, .55);
+    animation: glow 3.2s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(236, 206, 146, .16), 0 0 20px rgba(236, 206, 146, .4); }
+    50% { box-shadow: 0 0 0 7px rgba(236, 206, 146, .1), 0 0 34px rgba(236, 206, 146, .7); }
+  }
+
+  /* Statistik */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat { padding: 18px 16px; text-align: center; }
+  .stat b {
+    display: block;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(26px, 7.6vw, 34px);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat span { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+
+  /* Pesan */
+  .note { padding: 22px 22px 24px; }
+  .note p {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(17px, 4.8vw, 20px);
+    line-height: 1.6;
+    text-align: center;
+    color: #e8e0f4;
+  }
+
+  /* Dock slider */
+  .dock {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 5;
+    padding: 16px 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    background: rgba(18, 13, 36, .62);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    backdrop-filter: blur(26px) saturate(150%);
+    border-top: 1px solid var(--glass-edge);
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -16px 50px rgba(4, 2, 14, .5);
+  }
+  .dock-inner { max-width: 520px; margin: 0 auto; }
+  .dock-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .dock-top strong { font-family: var(--serif); font-weight: 400; font-size: 18px; color: var(--gold); }
+
+  .slider-box { position: relative; }
+  input[type=range] {
+    --pf: 0;
+    --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--pf));
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: pan-y;
+    outline: none;
+  }
+  input[type=range]:active { cursor: grabbing; }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 6px;
+    background: linear-gradient(to right, var(--gold) var(--fill), rgba(255, 255, 255, .16) var(--fill));
+  }
+  input[type=range]::-moz-range-track {
+    height: 6px;
+    border-radius: 6px;
+    background: linear-gradient(to right, var(--gold) var(--fill), rgba(255, 255, 255, .16) var(--fill));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((6px - var(--thumb)) / 2);
+    border-radius: 50%;
+    border: 0;
+    background: radial-gradient(circle at 35% 30%, #fff3d6, var(--gold) 65%, #c99a52);
+    box-shadow: 0 0 0 6px rgba(236, 206, 146, .18), 0 6px 20px rgba(0, 0, 0, .5), 0 0 24px rgba(236, 206, 146, .55);
+    transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border-radius: 50%;
+    border: 0;
+    background: radial-gradient(circle at 35% 30%, #fff3d6, var(--gold) 65%, #c99a52);
+    box-shadow: 0 0 0 6px rgba(236, 206, 146, .18), 0 6px 20px rgba(0, 0, 0, .5), 0 0 24px rgba(236, 206, 146, .55);
+  }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.14); }
+  input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--gold); }
+  input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--gold); }
+
+  .ticks, .labels { position: relative; height: 12px; pointer-events: none; }
+  .tick {
+    position: absolute;
+    top: 3px;
+    width: 4px; height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+    transition: background .4s ease, transform .4s var(--ease);
+  }
+  .tick.on { background: var(--gold); }
+  .tick.now { transform: scale(1.8); }
+  .labels { height: 20px; margin-top: 2px; }
+  .lab {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  noscript { display: block; padding: 20px; text-align: center; color: var(--gold); position: relative; z-index: 2; }
+
+  @media (min-width: 640px) {
+    .wrap { padding-top: 48px; gap: 18px; }
+    .dock { border-radius: 26px; left: 50%; right: auto; width: 520px; transform: translateX(-50%); bottom: 18px; border: 1px solid var(--glass-edge); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true">
+  <div class="orb a" id="orbA"></div>
+  <div class="orb b" id="orbB"></div>
+  <div class="orb c" id="orbC"></div>
+</div>
+
+<noscript>Halaman ini membutuhkan JavaScript agar slider dan kalender dapat bekerja.</noscript>
+
+<main class="wrap">
+  <header>
+    <h1>Birthday Time Machine</h1>
+    <p class="sub" id="birthLine">Lahir 29 Januari 2008</p>
+  </header>
+
+  <section class="card hero" aria-live="polite">
+    <div class="age-row">
+      <span class="age" id="ageNum">0</span>
+      <span class="age-unit">tahun</span>
+    </div>
+    <p class="date-line" id="dateLine"></p>
+    <span class="chip" id="statusChip"></span>
+  </section>
+
+  <section class="card cal" aria-label="Kalender Januari">
+    <div class="cal-head">
+      <h2 class="cal-title" id="calTitle">Januari</h2>
+      <span class="leap" id="leapBadge" hidden>Tahun kabisat</span>
+    </div>
+    <div class="grid" id="calGrid"></div>
+  </section>
+
+  <section class="stats">
+    <div class="card stat"><b id="daysNum">0</b><span>hari sejak lahir</span></div>
+    <div class="card stat"><b id="weeksNum">0</b><span>pekan sejak lahir</span></div>
+  </section>
+
+  <section class="card note"><p id="noteText"></p></section>
+</main>
+
+<div class="dock">
+  <div class="dock-inner">
+    <div class="dock-top"><span>Geser untuk menjelajahi usia</span><strong id="dockAge">Usia 0</strong></div>
+    <div class="slider-box">
+      <input type="range" id="slider" min="0" max="19" step="1" value="0" aria-label="Usia, dari 0 sampai 19 tahun">
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== Konstanta tetap: tahun lahir 2008, usia 0-19 =====
+  var BIRTH_YEAR = 2008, BIRTH_MONTH = 0, BIRTH_DAY = 29;
+  var MIN_AGE = 0, MAX_AGE = 19;
+  var DAY_MS = 86400000;
+
+  var DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  var MONTH_ID = 'Januari';
+  var DOW_HEAD = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+  var NOTES = [
+    'Dunia belum tahu betapa banyak cerita yang akan kamu bawa. Semuanya dimulai di sini.',
+    'Satu putaran penuh mengelilingi matahari: tangis, tawa, dan langkah pertama.',
+    'Dunia mulai terasa seluas halaman rumah, dan setiap hal baru layak diberi nama.',
+    'Pertanyaan \u201Ckenapa\u201D tak ada habisnya, tanda rasa ingin tahu sedang tumbuh.',
+    'Imajinasi berlari lebih cepat dari kaki kecilmu.',
+    'Seragam pertama, tas yang kebesaran, dan keberanian melangkah ke dunia baru.',
+    'Huruf demi huruf, kamu mulai membaca dunia dengan caramu sendiri.',
+    'Teman-teman pertama dan permainan sore yang terasa tak akan pernah selesai.',
+    'Hari-hari yang sederhana, namun diam-diam menjadi kenangan paling hangat.',
+    'Sepuluh tahun hampir tiba, dan kamu sudah tahu apa yang kamu suka.',
+    'Satu dekade. Angka dua digit pertama dan cerita yang semakin panjang.',
+    'Masa peralihan: ada yang ditinggalkan, ada yang baru menunggu di depan.',
+    'Mulai mengenal diri sendiri lewat tawa, rasa canggung, dan banyak pertanyaan.',
+    'Persahabatan terasa semakin dalam, dan malam terasa semakin panjang untuk dipikirkan.',
+    'Tumbuh tak selalu mudah, tetapi selalu berarti.',
+    'Mimpi-mimpi mulai punya bentuk, dan masa depan terdengar semakin dekat.',
+    'Sedikit lebih berani, sedikit lebih tahu, dan jauh lebih banyak yang ingin dicoba.',
+    'Di ambang dewasa, kenangan lama terasa seperti rumah yang bisa dikunjungi kapan saja.',
+    'Delapan belas tahun: semua yang kamu lalui sampai di sini membentuk dirimu hari ini.',
+    'Satu bab baru menanti. Apa pun yang tertulis di dalamnya, kamu sudah siap melangkah.'
+  ];
+
+  // ===== Helper tanggal (semua dihitung di UTC agar bebas dari DST/zona waktu) =====
+  function utc(y, m, d) { return Date.UTC(y, m, d); }
+  function weekdayUTC(ms) { return new Date(ms).getUTCDay(); }
+  function isLeap(y) { return new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1; }
+  function fmt(n) {
+    try { return new Intl.NumberFormat('id-ID').format(n); } catch (e) { return String(n); }
+  }
+
+  var birthMs = utc(BIRTH_YEAR, BIRTH_MONTH, BIRTH_DAY);
+  var now = new Date();
+  var todayMs = utc(now.getFullYear(), now.getMonth(), now.getDate());
+
+  // ===== Elemen =====
+  var $ = function (id) { return document.getElementById(id); };
+  var slider = $('slider'), ageNum = $('ageNum'), dateLine = $('dateLine'), statusChip = $('statusChip');
+  var calTitle = $('calTitle'), calGrid = $('calGrid'), leapBadge = $('leapBadge');
+  var daysNum = $('daysNum'), weeksNum = $('weeksNum'), noteText = $('noteText');
+  var dockAge = $('dockAge'), ticksEl = $('ticks'), labelsEl = $('labels');
+  var orbs = [$('orbA'), $('orbB'), $('orbC')];
+
+  var reduceMotion = false;
+  try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  // ===== Animasi lembut =====
+  function softIn(el, dy) {
+    if (reduceMotion || !el || !el.animate) return;
+    el.animate(
+      [
+        { opacity: 0, transform: 'translateY(' + (dy || 8) + 'px)', filter: 'blur(5px)' },
+        { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' }
+      ],
+      { duration: 480, easing: 'cubic-bezier(.2,.7,.2,1)' }
+    );
+  }
+
+  function setText(el, text, dy) {
+    if (el.textContent === text) return;
+    el.textContent = text;
+    softIn(el, dy);
+  }
+
+  var counters = new Map();
+  function countTo(el, to, formatter) {
+    var prev = counters.get(el) || { value: 0, raf: 0 };
+    if (prev.raf) cancelAnimationFrame(prev.raf);
+    var from = prev.value;
+    if (reduceMotion || from === to) {
+      el.textContent = formatter(to);
+      counters.set(el, { value: to, raf: 0 });
+      return;
+    }
+    var start = null, dur = 700;
+    function step(ts) {
+      if (start === null) start = ts;
+      var t = Math.min(1, (ts - start) / dur);
+      var e = 1 - Math.pow(1 - t, 3);
+      var v = Math.round(from + (to - from) * e);
+      el.textContent = formatter(v);
+      var rec = counters.get(el);
+      rec.value = v;
+      if (t < 1) { rec.raf = requestAnimationFrame(step); }
+      else { rec.value = to; rec.raf = 0; el.textContent = formatter(to); }
+    }
+    var rec = { value: from, raf: 0 };
+    counters.set(el, rec);
+    rec.raf = requestAnimationFrame(step);
+  }
+
+  // ===== Bangun kalender (31 hari, sekali saja) =====
+  var cells = [];
+  (function buildCalendar() {
+    var frag = document.createDocumentFragment();
+    DOW_HEAD.forEach(function (d, i) {
+      var h = document.createElement('div');
+      h.className = 'dow' + (i === 6 ? ' sun' : '');
+      h.textContent = d;
+      frag.appendChild(h);
+    });
+    for (var d = 1; d <= 31; d++) {
+      var c = document.createElement('div');
+      c.className = 'cell';
+      c.textContent = d;
+      cells.push(c);
+      frag.appendChild(c);
+    }
+    calGrid.appendChild(frag);
+  })();
+
+  // ===== Tick & label slider =====
+  (function buildTicks() {
+    var span = MAX_AGE - MIN_AGE;
+    for (var i = MIN_AGE; i <= MAX_AGE; i++) {
+      var t = document.createElement('span');
+      t.className = 'tick';
+      t.style.left = 'calc(var(--thumb) / 2 + (100% - var(--thumb)) * ' + (i / span) + ')';
+      ticksEl.appendChild(t);
+    }
+    [0, 5, 10, 15, 19].forEach(function (i) {
+      var l = document.createElement('span');
+      l.className = 'lab';
+      l.textContent = i;
+      l.style.left = 'calc(var(--thumb) / 2 + (100% - var(--thumb)) * ' + (i / span) + ')';
+      labelsEl.appendChild(l);
+    });
+  })();
+  var tickEls = ticksEl.children;
+
+  function relativeStatus(targetMs) {
+    var diff = Math.round((targetMs - todayMs) / DAY_MS);
+    if (diff === 0) return 'Hari ini';
+    if (diff > 0) return fmt(diff) + ' hari lagi';
+    return fmt(-diff) + ' hari yang lalu';
+  }
+
+  // ===== Render utama =====
+  var lastAge = null;
+  function render(age) {
+    var year = BIRTH_YEAR + age;
+    var targetMs = utc(year, BIRTH_MONTH, BIRTH_DAY);
+    var days = Math.round((targetMs - birthMs) / DAY_MS);
+    var weeks = Math.floor(days / 7);
+    var dow = DAYS_ID[weekdayUTC(targetMs)];
+    var firstDow = weekdayUTC(utc(year, 0, 1));    // 0 = Minggu
+    var offset = (firstDow + 6) % 7;               // awal pekan = Senin
+
+    // Hero
+    setText(ageNum, String(age), 10);
+    setText(dateLine, dow + ', ' + BIRTH_DAY + ' ' + MONTH_ID + ' ' + year, 6);
+    setText(statusChip, relativeStatus(targetMs), 4);
+
+    // Kalender: sesuaikan tahun, posisi tanggal 1, dan sorot tanggal 29
+    var titleText = MONTH_ID + ' ' + year;
+    var titleChanged = calTitle.textContent !== titleText;
+    calTitle.textContent = titleText;
+    cells[0].style.gridColumnStart = String(offset + 1);
+    for (var i = 0; i < cells.length; i++) {
+      var day = i + 1;
+      var col = (offset + i) % 7;
+      cells[i].className = 'cell' + (col === 6 ? ' sun' : '') + (day === BIRTH_DAY ? ' target' : '');
+      if (day === BIRTH_DAY) {
+        cells[i].setAttribute('aria-label', BIRTH_DAY + ' ' + MONTH_ID + ' ' + year + ', ' + dow + ', hari ulang tahun');
+      } else {
+        cells[i].removeAttribute('aria-label');
+      }
+    }
+    leapBadge.hidden = !isLeap(year);
+    if (titleChanged && lastAge !== null) { softIn(calGrid, 10); softIn(calTitle, 6); }
+
+    // Statistik
+    countTo(daysNum, days, fmt);
+    countTo(weeksNum, weeks, fmt);
+
+    // Pesan
+    setText(noteText, NOTES[age], 8);
+
+    // Dock & slider
+    dockAge.textContent = 'Usia ' + age;
+    var pf = (age - MIN_AGE) / (MAX_AGE - MIN_AGE);
+    slider.style.setProperty('--pf', pf);
+    slider.setAttribute('aria-valuetext', 'Usia ' + age + ' tahun, ' + dow + ' ' + BIRTH_DAY + ' ' + MONTH_ID + ' ' + year);
+    for (var k = 0; k < tickEls.length; k++) {
+      tickEls[k].className = 'tick' + (k <= age ? ' on' : '') + (k === age ? ' now' : '');
+    }
+
+    // Latar bergeser warna lembut
+    var hue = age * 9;
+    orbs.forEach(function (o, idx) { o.style.filter = 'blur(70px) hue-rotate(' + (hue + idx * 14) + 'deg)'; });
+
+    // Getar halus di perangkat yang mendukung
+    if (lastAge !== null && lastAge !== age) {
+      try { if (navigator.vibrate) navigator.vibrate(6); } catch (e) {}
+    }
+    lastAge = age;
+  }
+
+  function readAge() {
+    var v = parseInt(slider.value, 10);
+    if (isNaN(v)) v = MIN_AGE;
+    return Math.max(MIN_AGE, Math.min(MAX_AGE, v));
+  }
+
+  slider.addEventListener('input', function () {
+    var a = readAge();
+    if (a !== lastAge) render(a);
+  });
+  slider.addEventListener('change', function () {
+    var a = readAge();
+    if (a !== lastAge) render(a);
+  });
+
+  // ===== Inisialisasi =====
+  $('birthLine').textContent = 'Lahir ' + DAYS_ID[weekdayUTC(birthMs)] + ', ' + BIRTH_DAY + ' ' + MONTH_ID + ' ' + BIRTH_YEAR;
+
+  // Mulai dari usia saat ini (dibatasi 0-19)
+  var currentAge = now.getFullYear() - BIRTH_YEAR;
+  var birthdayThisYear = utc(now.getFullYear(), BIRTH_MONTH, BIRTH_DAY);
+  if (todayMs < birthdayThisYear) currentAge -= 1;
+  currentAge = Math.max(MIN_AGE, Math.min(MAX_AGE, currentAge));
+  slider.value = String(currentAge);
+  render(currentAge);
+})();
+</script>
+</body>
+</html>
